@@ -7,7 +7,7 @@ import json
 import sys
 
 from . import __version__
-from .commands import cmd_suche
+from .commands import cmd_suche, cmd_zeige
 from .errors import GelbeseitenError, SourceError, UsageError
 
 
@@ -56,6 +56,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     suche.add_argument("--limit", metavar="N", help="Höchstens N Treffer (1–200, Standard 20)")
     suche.set_defaults(func=cmd_suche)
+
+    zeige = subparsers.add_parser(
+        "zeige",
+        help="Details eines Eintrags aus der letzten Suche anzeigen",
+        description="Zeigt Details eines Eintrags aus der letzten Suche.",
+    )
+    _add_json_option(zeige)
+    zeige.add_argument("ziel", help="Nummer aus der letzten Liste oder Name/Teilname")
+    zeige.add_argument("--erster", action="store_true", help="Bei Mehrdeutigkeit den ersten Treffer nehmen")
+    zeige.set_defaults(func=cmd_zeige)
 
     return parser
 

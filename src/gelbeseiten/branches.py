@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from difflib import SequenceMatcher
 
 from .client import Client
@@ -48,11 +49,15 @@ for _alias, _slug in _RAW_ALIASES.items():
 
 def load_branches(client: Client) -> list[str]:
     index = client.get(SITEMAP_PATH)
-    if index.status != 200:
+    if index.status in {404, 410}:
+        return []
+    if index.status == 429 or index.status >= 500:
         raise SourceError(
             f"Branchen-Sitemap nicht erreichbar (HTTP {index.status}).",
             "Später erneut versuchen; bei Wiederholung gelbeseiten branchen STICHWORT.",
         )
+    if index.status != 200:
+        return []
     locs = parse_sitemap_locs(index.body)
     slugs: list[str] = list(branch_slugs_from_locs(locs))
     for loc in locs:
@@ -74,12 +79,18 @@ def load_branches(client: Client) -> list[str]:
         for slug in branch_slugs_from_locs(sub_locs):
             if slug not in slugs:
                 slugs.append(slug)
-    if not slugs:
-        raise SourceError(
-            "Die Sitemap enthält keine Branchen.",
-            "Später erneut versuchen; bei Wiederholung gelbeseiten branchen STICHWORT.",
-        )
     return slugs
+
+
+def fallback_slug(term: str) -> str:
+    """Ohne Sitemap: bekannten Alias oder den Begriff selbst als Slug nutzen."""
+    variants = norm_variants(term)
+    for variant in variants:
+        target = ALIASES.get(variant)
+        if target:
+            return target
+    cleaned = re.sub(r"\s+", "-", (term or "").strip().lower())
+    return cleaned
 
 
 def _score(query_variants: set[str], slug: str) -> int:
@@ -132,6 +143,10 @@ def branch_or_fail(term: str, slugs: list[str]) -> str:
     slug = resolve_branch(term, slugs)
     if slug:
         return slug
+    if not slugs:
+        fallback = fallback_slug(term)
+        if fallback:
+            return fallback
     examples = suggest_branches(term, slugs)
     hint = ", ".join(examples) if examples else "z. B. Zahnarzt"
     raise UsageError(

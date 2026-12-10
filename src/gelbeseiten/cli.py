@@ -7,7 +7,14 @@ import json
 import sys
 
 from . import __version__
-from .commands import cmd_branchen, cmd_suche, cmd_vcard, cmd_watch, cmd_zeige
+from .commands import (
+    cmd_branchen,
+    cmd_config,
+    cmd_suche,
+    cmd_vcard,
+    cmd_watch,
+    cmd_zeige,
+)
 from .errors import GelbeseitenError, SourceError, UsageError
 
 
@@ -95,6 +102,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json_option(branchen)
     branchen.add_argument("stichwort", nargs="?", help="Optionaler Suchbegriff, z. B. zahn")
     branchen.set_defaults(func=cmd_branchen)
+
+    config = subparsers.add_parser(
+        "config",
+        help="Standardort anzeigen oder setzen",
+        description="Zeigt die Konfiguration oder setzt den Standardort.",
+    )
+    _add_json_option(config)
+    config.add_argument("aktion", nargs="?", help="Aktion, z. B. ort")
+    config.add_argument("wert", nargs="?", help="Wert, z. B. Heilbronn")
+    config.set_defaults(func=cmd_config)
 
     return parser
 

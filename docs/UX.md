@@ -1,92 +1,141 @@
-# UX-Spec: kurstool
+# UX-Spec: gelbeseiten
 
-Diese Datei ist die Vorlage für `docs/UX.md` in jedem neuen Repo. Sie wird vor der ersten Codezeile ausgefüllt. Alle Befehle sind so abtippbar, wie ein Mensch sie im Terminal eingibt. Beispielwerte (Tool `kurstool`, Kursnummern, Mails auf `.invalid`) werden durch die echten Werte des Projekts ersetzt.
-
-Ablauf beim Ausfüllen:
-
-1. Website live öffnen und die drei wichtigsten Aufgaben eines Menschen heraussuchen.
-2. Jede Aufgabe als Sitzung mitschreiben: Befehl, Eingabe, erwartete Ausgabe.
-3. Lesende Routen und alle Formularschritte der schreibenden Aktion ergänzen.
-4. Fixtures unter `tests/fixtures/ux/` ablegen.
-5. `python tests/harness/ux_check.py --spec-only` laufen lassen; erst bei grünem UX01 weiterbauen.
+`gelbeseiten` bringt das Branchenbuch Gelbe Seiten ins Terminal: Betriebe einer
+Branche in einem Ort finden, nach „jetzt geöffnet“, Mindestbewertung und
+Stadtteil filtern, sortieren, Details ansehen, eine vCard erzeugen und neue
+Einträge einer gespeicherten Suche beobachten. Das Werkzeug ist rein lesend;
+es gibt keinen Login und keine schreibende Web-Aktion.
 
 ## Meta
 
-Das Meta-Objekt benennt den Befehlsnamen im PATH, den Installationsbefehl und alle Umgebungsvariablen. `base_url_env` ist Pflicht, sobald es Routen oder Formsteps gibt. `credential_env` führt dazu, dass das Tool einen `login`-Befehl haben muss.
+Der Befehlsname im PATH ist `gelbeseiten`. Die Basis-URL lässt sich für den
+Fake-Server über `GELBESEITEN_BASE_URL` überschreiben. `GELBESEITEN_HEUTE`
+setzt in Tests ein festes Datum für die Anzeige von Öffnungszeiten; im
+Normalbetrieb gilt das aktuelle Datum. Es gibt keine Zugangsdaten.
 
 ```ux-meta
-{"tool": "kurstool",
- "install": "pipx install git+https://github.com/smlfg/kurstool-cli",
- "base_url_env": "KURSTOOL_BASE_URL",
- "env": {"KURSTOOL_STATUSGRUPPE": "studierende"},
- "credential_env": ["KURSTOOL_LOGIN_USER", "KURSTOOL_LOGIN_PASSWORD"]}
+{"tool": "gelbeseiten",
+ "install": "pipx install git+https://github.com/smlfg/gelbeseiten-cli",
+ "base_url_env": "GELBESEITEN_BASE_URL",
+ "env": {"GELBESEITEN_HEUTE": "2026-12-10"}}
 ```
 
 ## Sitzungen
 
-Jede Sitzung ist eine Nutzer-Aufgabe. Es müssen mindestens drei sein, darunter Login, Suche per Name und eine schreibende Aktion. `$` ist ein Befehl, `>` eine Eingabe, `<` eine erwartete Ausgabe und `!` der erwartete Exit-Code. Der Installationsbefehl wird von der Harness durch eine lokale Installation in ein frisches venv ersetzt.
+Die Ausgabe ist im Terminal für Menschen lesbar. `--json` gibt es zusätzlich
+für Agenten; ohne TTY wird ebenfalls JSON ausgegeben. Zahlen in der Liste
+verweisen auf die zuletzt angezeigte Suche. Die Beispieldaten sind frei
+erfunden und anonymisiert.
 
-### Installation und Login
+### Installation und Zahnarztsuche
 
-Der Login fragt im Terminal interaktiv nach Benutzer und Passwort. Das Passwort wird nicht angezeigt und nicht gespeichert; die Sitzung landet im Schlüsselbund oder in einer Datei mit Rechten 0600. Die Zugangsdaten stammen aus einem Testkonto, nie aus echten Daten.
+Die Installation landet per `pipx` im PATH. Danach sucht der Mensch mit
+Branche und Ort als positionale Begriffe; `--offen` behält nur Betriebe, die
+laut Quelle gerade geöffnet sind.
 
 ```ux-session
-$ pipx install git+https://github.com/smlfg/kurstool-cli
-< kurstool
-$ kurstool login
-< Benutzer:
-> max.mustermann@example.invalid
-< Passwort:
-> geheim
-< Login erfolgreich
+$ pipx install git+https://github.com/smlfg/gelbeseiten-cli
+< gelbeseiten
+$ gelbeseiten suche Zahnarzt Heilbronn --offen
+< 1) Zahnarztpraxis am Marktplatz — Marktplatz 1, 74072 Heilbronn (Mitte)
+< Telefon: 07131 1234501 · geöffnet bis 18:00 · ★ 4,8 (24 Bewertungen)
+< 2) Zahnärzte Neckarbogen — Neckarstr. 12, 74076 Heilbronn (Ost)
+< Telefon: 07131 1234502 · geöffnet bis 12:00 · ★ 4,5 (9 Bewertungen)
+< 4 Treffer (gefiltert: geöffnet)
 ! exit 0
 ```
 
-### Kurse nach Namen suchen
+### Treffer ansehen
 
-Der Suchbegriff ist positional. Die Ausgabe zeigt Namen und Kursnummer, damit ein Mensch ohne Nachschlagen weiterarbeiten kann.
+`zeige 1` öffnet den ersten Eintrag der letzten Suche. Die Detailansicht
+nennt Adresse, Telefon, Webseite, Bewertung, Öffnungszeiten je Wochentag und
+Branchen.
 
 ```ux-session
-$ kurstool search volleyball
-< 1) Volleyball Anfänger (Kurs 32304)
-< 2) Volleyball Fortgeschritten (Kurs 32305)
+$ gelbeseiten zeige 1
+< Name: Zahnarztpraxis am Marktplatz
+< Adresse: Marktplatz 1, 74072 Heilbronn (Mitte)
+< Telefon: 07131 1234501
+< Webseite: https://praxis-marktplatz.example.invalid
+< Bewertung: ★ 4,8 (24 Bewertungen)
+< Öffnungszeiten:
+< Montag: 08:00–18:00
+< Dienstag: 08:00–18:00
+< Mittwoch: 08:00–12:00
+< Donnerstag: 08:00–19:00
+< Freitag: 08:00–17:00
+< Samstag: 09:00–12:00
+< Sonntag: Geschlossen
+< Branchen: Zahnärzte
 ! exit 0
 ```
 
-### Kurs verbindlich buchen
+### Gefilterte Schlüsseldienst-Suche
 
-Die schreibende Aktion zeigt zuerst Kurs, Ort und Preis. Danach fragt sie mit Default Nein. Erst nach `j` werden alle Formularschritte bis zur endgültigen Bestätigung gesendet. Bei `N` endet der Befehl ohne Request an einen Schritt ohne `before_confirm`.
+`--min-sterne` behält nur Treffer mit mindestens dieser Bewertung,
+`--limit 5` kürzt erst danach auf fünf Einträge. Betriebe ohne Bewertung
+fallen bei `--min-sterne` heraus.
 
 ```ux-session
-$ kurstool book "Volleyball Anfänger"
-< Kurs: Volleyball Anfänger (32304)
-< Ort: Sporthalle Nord
-< Preis: 25,00 EUR
-< Buchung verbindlich? [j/N]
-> j
-< Buchung bestätigt
-< Bestätigungsnummer: KB-2026-0042
+$ gelbeseiten suche Schlüsseldienst Stuttgart --min-sterne 4 --limit 5
+< 1) Schlüsseldienst Blitz — Hauptstr. 5, 70173 Stuttgart (Mitte)
+< Telefon: 0711 1234501 · geöffnet bis 23:00 · ★ 4,9 (87 Bewertungen)
+< 2) Aufsperrdienst Leuchtturm — Leuchtturmweg 2, 70178 Stuttgart (Süd)
+< Telefon: 0711 1234502 · 24 Stunden Service · ★ 4,7 (33 Bewertungen)
+< 5 Treffer (Limit 5)
+! exit 0
+```
+
+### Eintrag als vCard exportieren
+
+`vcard` schreibt eine Standard-vCard nach stdout, hier in eine Datei
+umgeleitet. Die Nummer stammt aus der letzten Suche.
+
+```ux-session
+$ gelbeseiten vcard 1 > scratch/eintrag.vcf
+$ cat scratch/eintrag.vcf
+< BEGIN:VCARD
+< VERSION:3.0
+< FN:Schlüsseldienst Blitz
+< TEL;TYPE=work,voice:0711 1234501
+< END:VCARD
+! exit 0
+```
+
+### Neue Einträge beobachten
+
+`watch` speichert beim ersten Aufruf den Ausgangsstand unter
+`~/.local/state/gelbeseiten-cli` (Datei 0600, Ordner 0700). Jeder weitere
+Aufruf nennt nur Einträge, die seitdem neu dazugekommen sind.
+
+```ux-session
+$ gelbeseiten watch Zahnarzt Heilbronn
+< Ausgangsstand gespeichert: 6 Einträge
+$ gelbeseiten watch Zahnarzt Heilbronn
+< Keine neuen Einträge seit dem letzten Aufruf.
 ! exit 0
 ```
 
 ## Lesende Routen
 
-Hier stehen alle Routen, die die Sitzungen gegen den Fake-Server brauchen. `path` wird ohne Querystring exakt verglichen; `query_contains` ist optional. Der Login ist ein POST, löst aber keine Buchung aus und gehört deshalb zu den lesenden Routen. Die Antwortdateien liegen relativ zum Repo.
+Alle Requests der Sitzungen gegen den Fake-Server. Die Antworten sind aus
+echten Live-Antworten gekürzt und anonymisiert. Die Folgeseite ist die echte
+`ajaxsuche`-Antwort einer zweiten Trefferliste (POST mit `position` und
+`anzahl`), ebenfalls anonymisiert. Es gibt keine schreibenden Requests.
 
 ```ux-routes
-[{"method":"POST","path":"/login","response":"tests/fixtures/ux/login_erfolg.html","status":200,"content_type":"text/html; charset=utf-8"},
- {"method":"GET","path":"/kurse","query_contains":"volleyball","response":"tests/fixtures/ux/kurse.html","status":200,"content_type":"text/html; charset=utf-8"},
- {"method":"GET","path":"/kurse/32304","response":"tests/fixtures/ux/kurs_32304.html","status":200,"content_type":"text/html; charset=utf-8"}]
+[{"method":"GET","path":"/branchen/zahnarzt/heilbronn","response":"tests/fixtures/ux/branchen_zahnarzt_heilbronn.html","status":200,"content_type":"text/html; charset=utf-8"},
+ {"method":"GET","path":"/branchen/schl%C3%BCsseldienst/stuttgart","response":"tests/fixtures/ux/branchen_schluesseldienst_stuttgart.html","status":200,"content_type":"text/html; charset=utf-8"},
+ {"method":"GET","path":"/gsbiz/11111111-1111-4111-8111-111111111111","response":"tests/fixtures/ux/gsbiz_zahnarzt_marktplatz.html","status":200,"content_type":"text/html; charset=utf-8"},
+ {"method":"GET","path":"/gsbiz/22222222-2222-4222-8222-222222222222","response":"tests/fixtures/ux/gsbiz_schluesseldienst_blitz.html","status":200,"content_type":"text/html; charset=utf-8"},
+ {"method":"POST","path":"/ajaxsuche","response":"tests/fixtures/ux/ajaxsuche_seite2.json","status":200,"content_type":"application/json; charset=utf-8"}]
 ```
 
-## Formularschritte der schreibenden Aktion
+## Nicht gefunden
 
-Die Liste enthält ALLE Requests in Reihenfolge, bis die Buchung endgültig bestätigt ist. `sends` nennt Feldnamen, die im Body vorkommen müssen; ein `*` am Ende erlaubt Präfix-Treffer. `before_confirm: true` ist nur für Schritte erlaubt, die vor der `[j/N]`-Frage laufen und nichts verbindlich auslösen, zum Beispiel das Öffnen des Formulars. `live: erkundet` heißt lesend auf der echten Seite gesehen, `live: synthetisch` heißt nachgebaut und als solches markiert.
-
-```ux-formsteps
-[{"id":"formular_oeffnen","method":"POST","path":"/buchen/32304","sends":["kurs_id"],"response":"tests/fixtures/ux/buchen_formular.html","before_confirm":true,"live":"erkundet"},
- {"id":"teilnehmerdaten","method":"POST","path":"/buchen/32304","sends":["vorname","nachname","email","statusgruppe"],"response":"tests/fixtures/ux/buchen_uebersicht.html","live":"synthetisch"},
- {"id":"verbindlich","method":"POST","path":"/buchen/32304","sends":["bestaetigungstoken"],"response":"tests/fixtures/ux/buchen_bestaetigt.html","final":true,"live":"synthetisch"}]
-```
-
-Der letzte Schritt trägt `"final": true`. Fehlt ein Schritt oder endet die Aktion nach dem ersten Request, meldet `ux_check.py` UX08 und `ux_session.py` bricht den Lauf ab. Beide Gates müssen grün sein, bevor der Build als fertig gilt.
+Unbekannte Branchen und Orte antworten mit HTTP 404 (nach Weiterleitung von
+`/branchen/...` auf `/suche/...`), unbekannte `gsbiz`-Kennungen mit HTTP 410.
+Das Werkzeug wertet das als Exit 1 mit dem nächsten Schritt
+(`gelbeseiten branchen STICHWORT`) und nie als leere Trefferliste. Eine
+Branche, die gar nicht existiert, endet mit Exit 2 und Vorschlägen; sie wird
+nicht als „0 Treffer“ ausgegeben.

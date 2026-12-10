@@ -1,34 +1,64 @@
-# cli-mcp-template
-Project template for CLIs and MCP servers with the shared test suite
+# gelbeseiten-cli
 
-> **Hinweis:** Die Fabrik, die aus dieser Vorlage Werkzeuge baut (Workflow, UX-Gate, Pipeline), liegt jetzt in [smlfg/software-factory](https://github.com/smlfg/software-factory). Die Vorlage selbst bleibt vorerst hier.
+Branchenbuch Gelbe Seiten im Terminal: Betriebe einer Branche in einem Ort
+finden, filtern, Details ansehen, als vCard exportieren und neue Einträge
+beobachten. Rein lesend, ohne Login.
 
-## Schritt 0: UX-Spec zuerst
+## Schnellstart
 
-Der komplette Ablauf steht in [agent-learnings/WORKFLOW.md](https://github.com/smlfg/agent-learnings/blob/main/WORKFLOW.md).
+```bash
+pipx install git+https://github.com/smlfg/gelbeseiten-cli
+gelbeseiten suche Zahnarzt Heilbronn --offen
+gelbeseiten zeige 1
+gelbeseiten suche Schlüsseldienst Stuttgart --min-sterne 4 --limit 5
+```
 
-1. Vor jeder Codezeile `docs/UX.md` ausfüllen (Vorlage liegt hier): die 3 wichtigsten Nutzer-Aufgaben als abtippbare Terminal-Sitzungen (pipx-Installation, `<tool> login`, Suche per Name, schreibende Aktion bis zur letzten Seite mit `[j/N]`), dazu alle live erkundeten Formularschritte und Fixtures unter `tests/fixtures/ux/`.
-2. Spec prüfen: `python3 tests/harness/ux_spec.py docs/UX.md`
-3. Gate nach dem Bau (beide müssen grün sein, sonst ist der Build nicht fertig):
-   - `python3 tests/harness/ux_check.py .` (UX-Lint UX01–UX08)
-   - `python3 tests/harness/ux_session.py .` (spielt die Sitzungen im Pseudo-Terminal gegen einen Fake-Server durch und prüft, dass ALLE Formularschritte gesendet werden)
+`gelbeseiten suche` nimmt Branche und Ort als positionale Begriffe, nicht als
+Slug oder ID. `zeige` und `vcard` nehmen die Nummer aus der zuletzt
+angezeigten Suche oder einen Namen aus dieser Suche. Im Terminal ist die
+Ausgabe lesbar; mit `--json` oder bei einer Pipe kommt genau ein JSON-Objekt.
 
-`tests/harness/` wird unverändert aus agent-learnings übernommen.
+## Weitere Befehle
 
-## Pflichtregel: Bedienbarkeit für Menschen
+```bash
+gelbeseiten branchen zahn
+gelbeseiten vcard 1 > eintrag.vcf
+gelbeseiten watch Zahnarzt Heilbronn
+gelbeseiten config ort Heilbronn
+```
 
-Jede CLI muss für Menschen bedienbar sein: `login`-Kommando statt nur Env, Namen statt IDs, interaktive Bestätigung im TTY, `--confirm` nur für Agenten, README-Schnellstart.
+- `suche BRANCHE ORT [--offen] [--min-sterne 4] [--stadtteil NAME]
+  [--sortierung bewertung|name|standard] [--limit N]`
+- `zeige NR|NAME [--erster]`
+- `vcard NR|NAME`
+- `watch BRANCHE ORT`
+- `branchen [STICHWORT]`
+- `config ort ORT`
 
-- `login` fragt im Terminal interaktiv (Passwort per getpass) und speichert im Schlüsselbund oder in einer Config-Datei mit 0600; dazu `logout` und `whoami`/`status` ohne Passwort-Ausgabe. Env-Variablen überschreiben die Config (für Agenten).
-- Namen/Freitext positional (`tool book volleyball`, `tool search fahrrad`); mehrere Treffer → nummerierte Auswahl im TTY, ohne TTY Liste + Exit Usage.
-- Schreibende Aktionen: im TTY „… verbindlich? [j/N]“; `--confirm`/`--yes` nur für Agenten; ohne TTY und ohne Flag kein Request.
-- Terminal-Ausgabe lesbar; JSON mit `--json` oder wenn stdout kein Terminal ist.
-- Fehler nennen den nächsten Schritt, keine Tracebacks bei EOF/Strg+C/fehlender optionaler Abhängigkeit.
-- README beginnt mit „Schnellstart“: `pipx install git+https://github.com/smlfg/<repo>`, Login, ein typischer Befehl.
+Filter werden vor `--limit` angewendet, Folgeseiten dafür nachgeladen.
+`--limit` ist bei 200 gedeckelt. Abgefragt werden nur die von robots.txt
+erlaubten Pfade `/branchen/<branche>/<ort>`, `/ajaxsuche` und `/gsbiz/<UUID>`;
+die Freitextsuche unter `/suche` wird nicht benutzt.
 
-### Pflicht-QA-Prüfpunkt „Bedienbarkeit für Menschen“
+## Konfiguration
 
-1. Frisch per `pipx install git+…` installieren, Befehl direkt im PATH aufrufen.
-2. Haupt-Use-Case nur mit `--help` im Pseudo-Terminal (`script -qc "…" /dev/null`) durchspielen: `login` interaktiv, Suche per Name, Bestätigungsfrage mit „N“ → nichts gesendet.
-3. Ohne Login: Fehlermeldung nennt `tool login`.
-4. FAIL, wenn eine Kernaktion nur über Env-Variablen, interne IDs oder `--confirm` erreichbar ist.
+Die Basis-URL lässt sich für Tests oder einen Fake-Server über
+`GELBESEITEN_BASE_URL` überschreiben. Der Standardort liegt in der Config
+unter `~/.config/gelbeseiten-cli/` (0600) und wird über
+`gelbeseiten config ort Heilbronn` gesetzt. Der Watch-Zustand liegt unter
+`~/.local/state/gelbeseiten-cli` (Ordner 0700, Datei 0600), der Cache unter
+`~/.cache/gelbeseiten-cli` (0700). Es gibt höchstens einen Request pro Sekunde.
+
+## Tests
+
+```bash
+python3 tests/harness/ux_check.py . --spec-only
+```
+
+Die UX-Spezifikation steht in [docs/UX.md](docs/UX.md), die Fixtures unter
+`tests/fixtures/ux/`. `tests/harness/` wird unverändert aus dem Template
+übernommen.
+
+## Lizenz
+
+MIT, Copyright smlfg.

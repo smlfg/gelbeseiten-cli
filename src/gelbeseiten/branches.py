@@ -63,6 +63,9 @@ def load_branches(client: Client) -> list[str]:
     for loc in locs:
         if "/branche/" in loc:
             continue
+        filename = loc.rsplit("/", 1)[-1]
+        if not filename.startswith("Branche.Branchen"):
+            continue
         path = url_to_path(loc, client.base_url)
         if not path:
             continue

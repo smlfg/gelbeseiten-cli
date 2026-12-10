@@ -35,7 +35,6 @@ laut Quelle gerade geöffnet sind.
 
 ```ux-session
 $ pipx install git+https://github.com/smlfg/gelbeseiten-cli
-< gelbeseiten
 $ gelbeseiten suche Zahnarzt Heilbronn --offen
 < 1) Zahnarztpraxis am Marktplatz — Marktplatz 1, 74072 Heilbronn (Mitte)
 < Telefon: 07131 1234501 · geöffnet bis 18:00 · ★ 4,8 (24 Bewertungen)

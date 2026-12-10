@@ -7,7 +7,7 @@ import json
 import sys
 
 from . import __version__
-from .commands import cmd_suche, cmd_zeige
+from .commands import cmd_suche, cmd_vcard, cmd_zeige
 from .errors import GelbeseitenError, SourceError, UsageError
 
 
@@ -66,6 +66,16 @@ def build_parser() -> argparse.ArgumentParser:
     zeige.add_argument("ziel", help="Nummer aus der letzten Liste oder Name/Teilname")
     zeige.add_argument("--erster", action="store_true", help="Bei Mehrdeutigkeit den ersten Treffer nehmen")
     zeige.set_defaults(func=cmd_zeige)
+
+    vcard = subparsers.add_parser(
+        "vcard",
+        help="Eintrag aus der letzten Suche als vCard ausgeben",
+        description="Schreibt eine vCard 3.0 nach stdout.",
+    )
+    _add_json_option(vcard)
+    vcard.add_argument("ziel", help="Nummer aus der letzten Liste oder Name/Teilname")
+    vcard.add_argument("--erster", action="store_true", help="Bei Mehrdeutigkeit den ersten Treffer nehmen")
+    vcard.set_defaults(func=cmd_vcard)
 
     return parser
 

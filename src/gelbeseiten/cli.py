@@ -7,7 +7,7 @@ import json
 import sys
 
 from . import __version__
-from .commands import cmd_suche, cmd_vcard, cmd_watch, cmd_zeige
+from .commands import cmd_branchen, cmd_suche, cmd_vcard, cmd_watch, cmd_zeige
 from .errors import GelbeseitenError, SourceError, UsageError
 
 
@@ -86,6 +86,15 @@ def build_parser() -> argparse.ArgumentParser:
     watch.add_argument("branche", help="Branche als Name, z. B. Zahnarzt")
     watch.add_argument("ort", nargs="?", help="Ort, z. B. Heilbronn (sonst Standardort)")
     watch.set_defaults(func=cmd_watch)
+
+    branchen = subparsers.add_parser(
+        "branchen",
+        help="Branchen aus der Sitemap auflisten",
+        description="Listet Branchen, optional gefiltert nach einem Stichwort.",
+    )
+    _add_json_option(branchen)
+    branchen.add_argument("stichwort", nargs="?", help="Optionaler Suchbegriff, z. B. zahn")
+    branchen.set_defaults(func=cmd_branchen)
 
     return parser
 

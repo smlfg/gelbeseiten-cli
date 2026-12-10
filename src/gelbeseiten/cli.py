@@ -7,7 +7,7 @@ import json
 import sys
 
 from . import __version__
-from .commands import cmd_suche, cmd_vcard, cmd_zeige
+from .commands import cmd_suche, cmd_vcard, cmd_watch, cmd_zeige
 from .errors import GelbeseitenError, SourceError, UsageError
 
 
@@ -76,6 +76,16 @@ def build_parser() -> argparse.ArgumentParser:
     vcard.add_argument("ziel", help="Nummer aus der letzten Liste oder Name/Teilname")
     vcard.add_argument("--erster", action="store_true", help="Bei Mehrdeutigkeit den ersten Treffer nehmen")
     vcard.set_defaults(func=cmd_vcard)
+
+    watch = subparsers.add_parser(
+        "watch",
+        help="Neue Einträge einer gespeicherten Suche seit dem letzten Aufruf",
+        description="Vergleicht eine Suche mit dem gespeicherten Stand.",
+    )
+    _add_json_option(watch)
+    watch.add_argument("branche", help="Branche als Name, z. B. Zahnarzt")
+    watch.add_argument("ort", nargs="?", help="Ort, z. B. Heilbronn (sonst Standardort)")
+    watch.set_defaults(func=cmd_watch)
 
     return parser
 

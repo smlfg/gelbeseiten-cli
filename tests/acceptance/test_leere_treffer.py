@@ -91,3 +91,25 @@ def test_watch_quellhinweis_meldet_nicht_keine_neuen():
     data = parse_json(result.stdout)
     assert data.get("anzahl") not in (0,), data
     assert data.get("naechster_schritt"), data
+
+
+# Dritter Fall: ungültiger Filterwert ist kein leerer Treffer. Ein Wert
+# außerhalb der festen Wertemenge/des Formats wird vor der Suche als Usage-
+# Fehler (Exit 2) mit erlaubten Werten abgewiesen — nie als ``"anzahl": 0``.
+INVALID_FILTER = {
+    "min-sterne": ["--min-sterne", "9"],
+    "sortierung": ["--sortierung", "beliebt"],
+}
+
+
+@pytest.mark.parametrize("name", sorted(INVALID_FILTER))
+def test_ungueltiger_filterwert_exit2_nie_anzahl0(name):
+    result = _run(["suche", "Zahnarzt", "leerstadt", *INVALID_FILTER[name], "--json"])
+    assert result.returncode == 2, result.stdout
+    assert_no_traceback(result)
+    data = parse_json(result.stdout)
+    assert data.get("anzahl") not in (0,), data
+    step = str(data.get("naechster_schritt", "")).lower()
+    assert step, data
+    # Der nächste Schritt nennt die erlaubten Werte bzw. den Wertebereich.
+    assert any(token in step for token in ("min-sterne", "sortierung", "erlaub", "0", "5")), data

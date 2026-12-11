@@ -313,20 +313,28 @@ def parse_detail(html: str) -> DetailPage:
     rating, count = _detail_rating(soup)
 
     oeffnungszeiten: dict[str, str] = {}
-    for block in soup.select(".mod-Oeffnungszeiten__container > div"):
-        tag = _text(block.select_one(".mod-Oeffnungszeiten__tag"))
-        if not tag:
-            continue
-        times = [
-            _text(node) for node in block.select(".mod-Oeffnungszeiten__zeit") if _text(node)
-        ]
-        oeffnungszeiten[tag] = ", ".join(times) if times else "Geschlossen"
-    if not oeffnungszeiten:
-        ordered = {}
-        for day in WEEKDAYS:
-            if day in soup.get_text(" ", strip=True):
-                ordered[day] = ""
-        oeffnungszeiten = ordered
+    notes: list[str] = []
+    container = soup.select_one(".mod-Oeffnungszeiten__container")
+    if container is not None:
+        for block in container.find_all("div", recursive=False):
+            tag = _text(block.select_one(".mod-Oeffnungszeiten__tag"))
+            if not tag:
+                note = _text(block)
+                if note and note not in notes:
+                    notes.append(note)
+                continue
+            times = [
+                _text(node)
+                for node in block.select(".mod-Oeffnungszeiten__zeit")
+                if _text(node)
+            ]
+            oeffnungszeiten[tag] = ", ".join(times) if times else "Geschlossen"
+    if not oeffnungszeiten and notes:
+        joined = ", ".join(notes)
+        if re.search(r"24\s*h", joined, re.I) or "rund um die uhr" in joined.lower():
+            oeffnungszeiten["Täglich"] = joined
+        else:
+            oeffnungszeiten["Hinweis"] = joined
 
     branchen: list[str] = []
     for selector in (

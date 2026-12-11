@@ -103,6 +103,12 @@ def test_detail_24_stunden():
     assert detail.oeffnungszeiten["Montag"] == "00:00–24:00"
 
 
+def test_detail_24h_service_ohne_wochentagsraster():
+    detail = parse_detail(read("gsbiz_24h_service.html"))
+    assert detail.name == "Beispiel 24h Dienst"
+    assert detail.oeffnungszeiten == {"Täglich": "24h Service"}
+
+
 def test_sitemap_index_und_branchen():
     locs = parse_sitemap_locs((FIXTURES / "sitemap.xml").read_bytes())
     assert any("Branche.Branchen.xml" in loc for loc in locs)

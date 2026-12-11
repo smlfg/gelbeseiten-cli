@@ -90,12 +90,19 @@ def _branch_path(slug: str, ort_slug: str) -> str:
     return f"/branchen/{quote(slug, safe='')}/{quote(ort_slug, safe='')}"
 
 
-def _not_found(message: str) -> NotFoundError:
-    return NotFoundError(message, "gelbeseiten branchen STICHWORT")
+def _not_found(
+    message: str = "Der Ort oder Eintrag wurde nicht gefunden.",
+    next_step: str = "gelbeseiten branchen STICHWORT",
+) -> NotFoundError:
+    return NotFoundError(message, next_step)
 
 
 def _branch_response(
-    client: Client, response: Response, branch_term: str
+    client: Client,
+    response: Response,
+    branch_term: str,
+    *,
+    known_branch: bool = True,
 ) -> Response:
     current = response
     for _ in range(6):
@@ -106,6 +113,11 @@ def _branch_response(
         target = client.resolve(current.location, current.url)
         target_path = urlsplit(target).path
         if "suche" in target_path.lower():
+            if known_branch:
+                raise _not_found(
+                    "Der Ort wurde nicht gefunden.",
+                    "Ort prüfen oder gelbeseiten config ort ORT",
+                )
             raise UsageError(
                 f"{branch_term!r} passt zu keiner Branche.",
                 f"gelbeseiten branchen {branch_term}",
@@ -127,9 +139,19 @@ def _branch_response(
     return current
 
 
-def _list_page(client: Client, slug: str, ort_slug: str, branch_term: str) -> ListPage:
+def _list_page(
+    client: Client,
+    slug: str,
+    ort_slug: str,
+    branch_term: str,
+    *,
+    known_branch: bool = True,
+) -> ListPage:
     response = _branch_response(
-        client, client.get(_branch_path(slug, ort_slug)), branch_term
+        client,
+        client.get(_branch_path(slug, ort_slug)),
+        branch_term,
+        known_branch=known_branch,
     )
     page = parse_list(response.text)
     if not page.hits:
@@ -191,8 +213,11 @@ def _collect(
     min_stars: float | None = None,
     stadtteil: str | None = None,
     sorting: str = "standard",
+    known_branch: bool = True,
 ) -> list[dict]:
-    page = _list_page(client, slug, ort_slug, branch_term)
+    page = _list_page(
+        client, slug, ort_slug, branch_term, known_branch=known_branch
+    )
     collected = list(page.hits)
     seen = {hit.get("uuid") for hit in collected if hit.get("uuid")}
     total = page.total
@@ -352,6 +377,7 @@ def cmd_suche(args) -> int:  # noqa: ANN001
         min_stars=min_stars,
         stadtteil=stadtteil,
         sorting=sorting,
+        known_branch=slug in slugs,
     )
     filtered = [
         hit
@@ -561,6 +587,7 @@ def cmd_watch(args) -> int:  # noqa: ANN001
         args.branche,
         limit=WATCH_LIMIT,
         sorting="standard",
+        known_branch=slug in slugs,
     )
     key = f"{slug}|{ort_slug}"
     previous = load_watch(key)

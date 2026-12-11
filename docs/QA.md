@@ -2,8 +2,8 @@
 
 - Datum: 2026-12-10
 - Version: 0.1.0
-- Commit: 0631892 (`docs(ux): UX-Gate-Bericht`)
-- Prüfer: unabhängige QA-Iteration (find -> file, keine Code-Fixes)
+- Commit: 0631892 (`docs(ux): UX-Gate-Bericht`); Nachprüfung 2026-12-11 mit Fixes 78bd6a2, 84f1344, 328b387
+- Prüfer: unabhängige QA-Iteration (find -> file, keine Code-Fixes); Fix-Nachprüfung S6
 - Frische Installation: `pipx install git+https://github.com/smlfg/gelbeseiten-cli` in `scratch/pipx`, aufgerufen über `PATH=$PWD/scratch/pipx/bin`
 - Live nur lesende GETs auf öffentliche Seiten; Fake-Läufe gegen `tests/harness/fake_server.py` mit den `ux-routes`.
 
@@ -25,7 +25,7 @@
 | P12 Netzfehler | `GELBESEITEN_BASE_URL=http://127.0.0.1:1 gelbeseiten suche …` | Exit 3, nächster Schritt, kein Traceback | OK | `Netzwerkfehler … ConnectionError.`; Exit 3 |
 | P13 Strg+C | Suche im PTY, danach `^C` | Abbruchmeldung, kein Traceback | OK | `Fehler: Abgebrochen (Strg+C).`; `Nächster Schritt: …`; kein Traceback |
 | P14 Unbekannte Branche | `gelbeseiten suche Doesnotexist Heilbronn` (live) | Exit 2 mit Branchenvorschlägen | OK | `Unbekannte Branche: 'Doesnotexist'. Ähnliche Branchen: Dentist.` |
-| P15 Unbekannter Ort | `gelbeseiten suche Zahnarzt Nirgendwofoo` (live) | Exit 1 „nicht gefunden“ mit nächstem Schritt | FAIL | Exit 2: `'Zahnarzt' passt zu keiner Branche.` / `gelbeseiten branchen Zahnarzt` – die Branche existiert, nur der Ort nicht |
+| P15 Unbekannter Ort | `gelbeseiten suche Zahnarzt Nirgendwofoo` (live) | Exit 1 „nicht gefunden“ mit nächstem Schritt | OK (nach Fix 78bd6a2) | Exit 1: `{"fehler": "Der Ort wurde nicht gefunden.", "naechster_schritt": "Ort prüfen oder gelbeseiten config ort ORT"}` |
 | P16 Unbekannte UUID | letzte Suche mit unbekannter UUID, `gelbeseiten zeige 1` (live) | Exit 1, nächster Schritt, kein Traceback | OK | `Dieser Eintrag wurde nicht gefunden.`; Exit 1 |
 | P17 Live-Suche plausibel | `gelbeseiten suche Zahnarzt Heilbronn --limit 5` (live) | echte Treffer mit Ort, Telefon, Bewertung | OK | `Tripps Wolf Dr.med.dent. | Heilbronner Str. 40, 74211 Leingarten | 07131 8 98 50 08 | 5.0` |
 | P18 Filter `--offen` | `gelbeseiten suche Schlüsseldienst Stuttgart --offen --limit 15` (live) | jeder Treffer geöffnet | OK | 15 Treffer, 15 geöffnet, 0 Verletzungen |
@@ -37,36 +37,36 @@
 | P24 Mehrdeutige Auswahl | `gelbeseiten zeige Praxis` ohne TTY; mit `--erster` | ohne TTY Exit 2 mit Kandidaten, `--erster` trifft | OK | Exit 2 mit 3 Kandidaten; `--erster` liefert Detail |
 | P25 Interaktive Auswahl | PTY `zeige Praxis`, Eingabe `9` bzw. leere Eingabe | Exit 2, klare Meldung, kein Traceback | OK | `Ungültige Auswahl.` / `Auswahl [1-3]:`; Exit 2 |
 | P26 Detail-Öffnungszeiten | `gelbeseiten zeige 1` bei Zahnarzt (live) | Öffnungszeiten je Wochentag | OK | `{'Montag': '08:00 – 18:00', …, 'Freitag': '08:00 – 17:00'}` |
-| P27 Detail 24h-Betrieb | `gelbeseiten zeige 1` bei 24h-Schlüsseldienst (live) | Öffnungszeiten sinnvoll, mind. „24h Service“ | FAIL | Ausgabe `Öffnungszeiten:` direkt gefolgt von `Branchen:`; Quelle enthält `<span>24h Service</span>` |
+| P27 Detail 24h-Betrieb | `gelbeseiten zeige 1` bei 24h-Schlüsseldienst (live) | Öffnungszeiten sinnvoll, mind. „24h Service“ | OK (nach Fix 84f1344) | `Öffnungszeiten:` / `Täglich: 24h Service`; JSON `{"Täglich": "24h Service"}` |
 | P28 Leere Treffer | `gelbeseiten suche Zahnarzt Heilbronn --offen --limit 15` (live, abends) | anzahl 0 nur bei echt leer nach Filter, Exit 0 | OK | `anzahl 0`, Exit 0, ungefiltert gab es Treffer, alle geschlossen |
 | P29 Grenzwerte Filter | `--limit 0`, `--limit 201`, `--min-sterne 9`, `--min-sterne abc`, `--sortierung foo` | Exit 2 mit erlaubten Werten | OK | `Ungültiger Wert für …`; Exit 2 je Fall |
 | P30 Fehlende Vorgaben | `suche Zahnarzt` ohne Ort/Config; `zeige 1` ohne letzte Suche | Exit 2 mit nächstem Schritt | OK | `Kein Ort …` / `Es gibt noch keine letzte Suche.`; Exit 2 |
 | P31 Dateirechte | Config/State/Cache nach Nutzung prüfen | Datei 0600, App-Ordner 0700 | OK | `600 …/config.json`, `600 …/watch-….json`, `700 …/gelbeseiten-cli` |
-| P32 Branchenfilter | `gelbeseiten branchen zahnarzt` (live) | nur passende Branchen zum Stichwort | FAIL | liefert zuerst `Hno Arzt`, `Hno arzt`, erst danach `Zahnarzt`; „zahnärzte“ ebenso mit HNO |
+| P32 Branchenfilter | `gelbeseiten branchen zahnarzt` (live) | nur passende Branchen zum Stichwort | OK (nach Fix 328b387) | `{"anzahl": 2, "branchen": [{"name": "Zahnarzt", …}, {"name": "Zahnarzt notdienst", …}]}`; „zahnärzte“ → nur `Zahnarzt` |
 | P33 Testsuite (Begleitbeleg) | `scratch/venv/bin/pytest -q` | grün | OK | `73 passed in 30.72s` |
 
 ## Zählung
 
-- OK: 30
-- FAIL: 3
+- OK: 33
+- FAIL: 0
 - gesamt: 33
 
-## Offene FAILs
+## Behobene FAILs (Nachprüfung 2026-12-11)
 
-1. **P15 Unbekannter Ort wird als unbekannte Branche gemeldet.** Live leitet
-   `/branchen/zahnarzt/nirgendwofoo` per 301 auf `/suche/...` um. Das Werkzeug
-   wertet das als `UsageError` (Exit 2, `'Zahnarzt' passt zu keiner Branche.`)
-   statt als „nicht gefunden“ (Exit 1). Widerspricht `INTERFACE.md` (Exit 1 bei
-   30x auf `/suche`) und README („unbekannter Ort“ = Exit 1).
-2. **P27 Detailansicht verliert Öffnungszeiten von 24h-Betrieben.** Die Quelle
-   liefert im Block `mod-Oeffnungszeiten` den Text `24h Service` (kein
-   Wochentagsraster). Das Werkzeug gibt eine leere `oeffnungszeiten`-Map aus und
-   im Terminal nur `Öffnungszeiten:` ohne Inhalt (AGENTS: mehrere Feld-Schemata
-   abdecken).
-3. **P32 `branchen STICHWORT` liefert irrelevante Treffer.** `branchen zahnarzt`
-   listet `Hno Arzt` und `Hno arzt` vor `Zahnarzt`; die Fuzzy-Schwelle
-   (`SequenceMatcher >= 0,72`, Score 45) lässt „hnoarzt“ zu. Das Stichwort
-   filtert dadurch nicht verlässlich auf passende Branchen.
+1. **P15 Unbekannter Ort wird als unbekannte Branche gemeldet.** Behoben in
+   `78bd6a2`: Ein Redirect einer aufgelösten Branche auf `/suche` gilt jetzt als
+   „nicht gefunden“ (Exit 1); nur eine unbekannte Branche ohne Sitemap-Treffer
+   bleibt Exit 2. Live erneut: `suche Zahnarzt Nirgendwofoo` → Exit 1,
+   `Der Ort wurde nicht gefunden.`
+2. **P27 Detailansicht verliert Öffnungszeiten von 24h-Betrieben.** Behoben in
+   `84f1344`: Der Parser übernimmt auch Öffnungszeiten ohne Wochentagsraster.
+   Live erneut: `zeige 1` → `Täglich: 24h Service`.
+3. **P32 `branchen STICHWORT` liefert irrelevante Treffer.** Behoben in
+   `328b387`: Fuzzy-Treffer erst ab Ratio 0,85. Live erneut:
+   `branchen zahnarzt` → nur `Zahnarzt` und `Zahnarzt notdienst`; keine
+   HNO-Treffer. `branchen zahnärzte` → nur `Zahnarzt`.
+4. Begleitend nach den Fixes: `scratch/venv/bin/pytest -q` → `77 passed`;
+   `python3 tests/harness/ux_check.py .` und `ux_session.py .` → je Exit 0.
 
 ## Beobachtungen (kein FAIL)
 

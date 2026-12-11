@@ -96,6 +96,9 @@ def fallback_slug(term: str) -> str:
     return cleaned
 
 
+FUZZY_RATIO = 0.85
+
+
 def _score(query_variants: set[str], slug: str) -> int:
     slug_variants = norm_variants(slug)
     score = 0
@@ -108,7 +111,7 @@ def _score(query_variants: set[str], slug: str) -> int:
             ):
                 score = max(score, 80 - min(20, abs(len(query) - len(candidate))))
             ratio = SequenceMatcher(None, query, candidate).ratio()
-            if ratio >= 0.72:
+            if ratio >= FUZZY_RATIO:
                 score = max(score, int(ratio * 60))
     return score
 

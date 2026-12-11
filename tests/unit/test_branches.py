@@ -54,6 +54,12 @@ def test_matching_branches_filtert():
     assert matching_branches("pizzeria", SLUGS) == ["pizzerien"]
 
 
+def test_matching_branches_ignoriert_aehnliche_fremdbranche():
+    slugs = ["zahnarzt", "hno arzt", "hno-arzt", "schlüsseldienst"]
+    assert matching_branches("zahnarzt", slugs) == ["zahnarzt"]
+    assert matching_branches("zahnärzte", slugs) == ["zahnarzt"]
+
+
 def test_suggest_branches_tippfehler():
     suggestions = suggest_branches("Zahnazt", SLUGS)
     assert "Zahnarzt" in suggestions
